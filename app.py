@@ -3,47 +3,36 @@ import datetime
 
 app = Flask(__name__)
 
-# Acá van las keys. Podés agregar las que quieras.
-# Formato: "NOMBRE_DE_LA_KEY": {"expiry": "AÑO-MES-DIA", "plan": "Nombre del plan"}
+# Base de datos de keys
+# "hwid" va a guardar el ID de Roblox del primero que la use (None si está libre)
 KEYS_DB = {
-    import random
-import string
-from datetime import datetime, timedelta
-
-def generate_key(prefix="RTX", days=30):
-    part1 = ''.join(random.choices(string.ascii_uppercase + string.digits, k=4))
-    part2 = ''.join(random.choices(string.ascii_uppercase + string.digits, k=4))
-    
-    # Calcula la fecha de hoy + los días que le pases
-    expiry_date = (datetime.now() + timedelta(days=days)).strftime("%Y-%m-%d")
-    
-    # Define el nombre del plan
-    plan = "Mensual" if days == 30 else "Semanal"
-    
-    return f'"{prefix}-{part1}-{part2}": {{"expiry": "{expiry_date}", "plan": "{plan}"}},'
-
-
-print("--- 10 KEYS SEMANALES (Vencen en 7 días) ---")
-for i in range(10):
-    print(generate_key(days=7))
-
-print("\n--- 10 KEYS MENSUALES (Vencen en 30 días) ---")
-for i in range(10):
-    print(generate_key(days=30))
+    "RTX-TEST-1234": {"expiry": "2027-12-15", "plan": "Mensual", "hwid": None}
 }
 
 @app.route('/check')
 def check_key():
     key = request.args.get('key')
-    if not key:
-        return jsonify({"valid": False, "reason": "No key provided"})
+    user_id = request.args.get('userid') # El ID de Roblox que manda el script
+    
+    if not key or not user_id:
+        return jsonify({"valid": False, "reason": "Faltan datos"})
     
     if key in KEYS_DB:
-        expiry_date = datetime.datetime.strptime(KEYS_DB[key]["expiry"], "%Y-%m-%d").date()
-        if datetime.date.today() <= expiry_date:
-            return jsonify({"valid": True, "expiry": KEYS_DB[key]["expiry"], "plan": KEYS_DB[key]["plan"]})
-        else:
+        data = KEYS_DB[key]
+        # 1. Verificar si está vencida
+        expiry_date = datetime.datetime.strptime(data["expiry"], "%Y-%m-%d").date()
+        if datetime.date.today() > expiry_date:
             return jsonify({"valid": False, "reason": "Key expirada"})
+            
+        # 2. Verificar si ya está usada por otro
+        if data["hwid"] is not None and data["hwid"] != user_id:
+            return jsonify({"valid": False, "reason": "Key ya usada en otra cuenta"})
+            
+        # 3. Si está libre, la atamos a esta cuenta
+        if data["hwid"] is None:
+            data["hwid"] = user_id # Guarda el ID del dueño
+            
+        return jsonify({"valid": True, "plan": data["plan"], "expiry": data["expiry"]})
     else:
         return jsonify({"valid": False, "reason": "Key no encontrada"})
 
