@@ -6,8 +6,30 @@ app = Flask(__name__)
 # Acá van las keys. Podés agregar las que quieras.
 # Formato: "NOMBRE_DE_LA_KEY": {"expiry": "AÑO-MES-DIA", "plan": "Nombre del plan"}
 KEYS_DB = {
-    "RTX-VIP-1234": {"expiry": "2026-12-15", "plan": "Mensual"},
-    "RTX-TRIAL-999": {"expiry": "2026-12-09", "plan": "Prueba 1 día"}
+    import random
+import string
+from datetime import datetime, timedelta
+
+def generate_key(prefix="RTX", days=30):
+    part1 = ''.join(random.choices(string.ascii_uppercase + string.digits, k=4))
+    part2 = ''.join(random.choices(string.ascii_uppercase + string.digits, k=4))
+    
+    # Calcula la fecha de hoy + los días que le pases
+    expiry_date = (datetime.now() + timedelta(days=days)).strftime("%Y-%m-%d")
+    
+    # Define el nombre del plan
+    plan = "Mensual" if days == 30 else "Semanal"
+    
+    return f'"{prefix}-{part1}-{part2}": {{"expiry": "{expiry_date}", "plan": "{plan}"}},'
+
+
+print("--- 10 KEYS SEMANALES (Vencen en 7 días) ---")
+for i in range(10):
+    print(generate_key(days=7))
+
+print("\n--- 10 KEYS MENSUALES (Vencen en 30 días) ---")
+for i in range(10):
+    print(generate_key(days=30))
 }
 
 @app.route('/check')
